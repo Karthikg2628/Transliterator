@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Dynamic Transliteration POC</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            padding: 30px;
+            line-height: 1.5;
+            color: #202124;
+            background: #f4f5f7;
+        }
+
+        h1, h2 {
+            margin: 0 0 14px;
+        }
+
+        button {
+            white-space: normal;
+            padding: 10px 16px;
+            border: 1px solid #1a73e8;
+            border-radius: 6px;
+            background: #1a73e8;
+            color: white;
+            cursor: pointer;
+            margin-top: 8px;
+        }
+
+        button:hover {
+            background: #1667c1;
+        }
+
+        .page-section {
+            margin-bottom: 24px;
+            padding: 18px;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+        }
+
+        .provider-card {
+            margin-top: 10px;
+            padding: 16px;
+            background: #ffffff;
+            border-radius: 10px;
+            font-size: 14px;
+            color: #333;
+            border: 1px solid #e2e8f0;
+        }
+
+        .provider-card div {
+            margin-bottom: 8px;
+        }
+
+        .benchmark-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 12px;
+            font-size: 13px;
+        }
+
+        .benchmark-table th,
+        .benchmark-table td {
+            border: 1px solid #e2e8f0;
+            padding: 10px;
+            text-align: left;
+        }
+
+        .benchmark-table th {
+            background: #f1f5f9;
+        }
+
+        .benchmark-row-selected {
+            background: #e8f0fe;
+        }
+
+        .page-intro {
+            margin-bottom: 16px;
+        }
+
+        .action-button {
+            display: inline-block;
+        }
+    </style>
+</head>
+
+<body>
+
+    <h1>Home</h1>
+
+    <section class="page-section">
+        <div class="page-intro">
+            <h2>Dashboard</h2>
+            <p>Outstanding Lead Payment Customer Invoice Report</p>
+        </div>
+        <button class="action-button">Checkout</button>
+    </section>
+
+    <section class="page-section">
+        <div class="page-intro">
+            <h2>Payments</h2>
+            <p>Follow-up tasks and purchase order review for the current billing cycle.</p>
+        </div>
+        <button class="action-button">Checkout</button>
+    </section>
+
+    <section class="provider-card">
+        <h2>Selected Provider Summary</h2>
+        <div><b>Provider:</b> <span id="provider-name">-</span></div>
+        <div><b>Supported Languages:</b> <span id="supported-count">-</span></div>
+        <div><b>Provider Type:</b> <span id="provider-type">-</span></div>
+        <div><b>True Transliteration:</b> <span id="provider-true">-</span></div>
+        <div><b>Status:</b> <span id="provider-status">-</span></div>
+    </section>
+
+    <section class="provider-card" id="benchmark-section">
+        <h2>Provider Benchmark</h2>
+        <div id="benchmark-table-container"></div>
+    </section>
+
+    <script src="script.js"></script>
+
+</body>
+</html>
