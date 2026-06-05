@@ -244,3 +244,5 @@ Then open `frontend/index.html` in a browser, or serve it from a local static se
 ## Notes
 
 This README is written as a project report, documenting the codebase internals, runtime behavior, provider categories, external research, and current environment constraints. It is intended to help explain the system to stakeholders, teammates, or mentors.
+#   T r a n s l i t e r a t o r -  
+ 
