@@ -2,6 +2,7 @@
 <html>
 <head>
     <title>Dynamic Transliteration POC</title>
+    <link rel="icon" href='data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="50" fill="%231a73e8"/><text x="50" y="70" font-size="60" text-anchor="middle" fill="white" font-family="Arial">T</text></svg>'>
     <style>
         body {
             font-family: Arial, sans-serif;
@@ -81,6 +82,35 @@
         .action-button {
             display: inline-block;
         }
+
+        .custom-test-section {
+            margin-top: 24px;
+        }
+
+        textarea {
+            width: 100%;
+            height: 70px;
+            padding: 10px;
+            border: 1px solid #ccc;
+            border-radius: 6px;
+            box-sizing: border-box;
+            resize: vertical;
+            font-family: inherit;
+            margin-top: 10px;
+            margin-bottom: 10px;
+            font-size: 14px;
+        }
+
+        .result-box {
+            margin-top: 8px;
+            padding: 12px;
+            background: #e8f0fe;
+            border-radius: 8px;
+            font-weight: 500;
+            border: 1px solid #d0e3ff;
+            min-height: 20px;
+            white-space: pre-wrap;
+        }
     </style>
 </head>
 
@@ -104,6 +134,18 @@
         <button class="action-button">Checkout</button>
     </section>
 
+    <section class="page-section custom-test-section">
+        <h2>Dynamic Candidate Test</h2>
+        <p>Type custom text below to test the selected provider and language dynamically:</p>
+        <textarea id="custom-text-input" placeholder="Type text here... (e.g., Hello, Welcome to Dashboard)"></textarea>
+        <button id="custom-translit-btn" onclick="applyCustomTransliteration()">Transliterate Input</button>
+        <button id="custom-reset-btn" onclick="resetCustomInput()" style="background: #e2e8f0; color: #333; border: 1px solid #cbd5e1; margin-left: 8px;">Reset Input</button>
+        <div id="custom-translit-result-container" style="display: none; margin-top: 12px;">
+            <b>Result:</b>
+            <div id="custom-translit-result" class="result-box"></div>
+        </div>
+    </section>
+
     <section class="provider-card">
         <h2>Selected Provider Summary</h2>
         <div><b>Provider:</b> <span id="provider-name">-</span></div>
@@ -118,7 +160,7 @@
         <div id="benchmark-table-container"></div>
     </section>
 
-    <script src="script.js"></script>
+    <script src="script.js?v=2"></script>
 
 </body>
 </html>

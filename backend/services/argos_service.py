@@ -1,4 +1,4 @@
-﻿LANGUAGE_MAP = {
+LANGUAGE_MAP = {
     "Japanese": "ja",
     "Tamil": "ta",
     "Hindi": "hi",
@@ -17,34 +17,50 @@ except ImportError:
     ARGOS_AVAILABLE = False
 
 
-def _get_installed_target_languages():
+def _ensure_model_installed(target_code: str) -> bool:
     if not ARGOS_AVAILABLE or package is None:
-        return []
-
-    installed_targets = []
-    for pkg in package.get_installed_packages():
-        desc = str(pkg)
-        if not desc.startswith("English"):
-            continue
-
-        target = None
-        if "->" in desc:
-            _, target = desc.split("->", 1)
-        elif "→" in desc:
-            _, target = desc.split("→", 1)
-
-        if target:
-            installed_targets.append(target.strip())
-
-    return installed_targets
+        return False
+    
+    # Check if already installed
+    try:
+        installed_pkgs = package.get_installed_packages()
+        for pkg in installed_pkgs:
+            desc = str(pkg)
+            # Match English -> target_code
+            if (pkg.from_code == "en" and pkg.to_code == target_code) or \
+               (desc.startswith("English") and f"-> {target_code}" in desc) or \
+               (desc.startswith("English") and f"→ {target_code}" in desc):
+                return True
+    except Exception:
+        pass
+            
+    # Try to download and install
+    try:
+        print(f"Downloading Argos package for en -> {target_code}...")
+        package.update_package_index()
+        available_packages = package.get_available_packages()
+        matching_packages = [
+            pkg for pkg in available_packages
+            if pkg.from_code == "en" and pkg.to_code == target_code
+        ]
+        if not matching_packages:
+            print(f"No Argos package found for en -> {target_code}")
+            return False
+            
+        pkg_to_install = matching_packages[0]
+        download_path = pkg_to_install.download()
+        package.install_from_path(download_path)
+        print(f"Successfully installed Argos package for en -> {target_code}")
+        return True
+    except Exception as e:
+        print(f"Failed to install Argos package for en -> {target_code}: {e}")
+        return False
 
 
 def get_supported_languages():
-    if not ARGOS_AVAILABLE:
-        return []
-
-    installed_targets = _get_installed_target_languages()
-    return [language for language in LANGUAGE_MAP.keys() if language in installed_targets]
+    # Always expose mapped languages, so they show in the dropdown.
+    # We will dynamically install packages if missing.
+    return list(LANGUAGE_MAP.keys())
 
 
 def transliterate_text(text: str, language: str):
@@ -66,12 +82,12 @@ def transliterate_text(text: str, language: str):
             "is_true_transliteration": False
         }
 
-    installed_targets = _get_installed_target_languages()
-    if language not in installed_targets:
+    # Ensure model is installed
+    if not _ensure_model_installed(target_code):
         return {
             "success": False,
             "transliterated": text,
-            "message": f"Argos Translate model for {language} is not installed. Install the matching English -> {language} package to use this language.",
+            "message": f"Argos Translate model for {language} (en -> {target_code}) is not installed and could not be downloaded automatically.",
             "is_true_transliteration": False
         }
 

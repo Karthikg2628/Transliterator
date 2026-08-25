@@ -1,248 +1,144 @@
-# Transliterator
+# Dynamic Transliteration System
+
+[![Python](https://img.shields.io/badge/Python-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
+[![Docker](https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white)](https://www.docker.com/)
+[![ICU](https://img.shields.io/badge/ICU-CC0000?style=for-the-badge)](https://icu.unicode.org/)
+
+A multi-provider transliteration service built during a professional internship at **Lentera**.
+It converts Latin-script input into 20+ target writing systems and — critically — was built to
+answer an engineering question: *which transliteration backend is actually viable in production?*
+
+Rather than committing to one library up front, the system implements a **pluggable provider
+architecture** so that ICU, Argos Translate, LibreTranslate and a pure-Python library can be
+benchmarked against identical inputs through one API.
+
+## The Problem
+
+"Transliteration" and "translation" are routinely conflated, and most off-the-shelf libraries
+solve the second while claiming the first. Transliteration is a **script conversion** —
+`namaste` → `नमस्ते` — preserving pronunciation, not meaning. Translation changes the words.
 
-A multi-provider dynamic transliteration system with a FastAPI backend and static frontend widget.
+Each candidate was therefore evaluated on one axis above all: *does it perform true
+transliteration, or is it a translation engine in disguise?* The `is_true_transliteration`
+flag in the provider registry records that verdict.
+
+## Provider Comparison
+
+| Provider | Type | True transliteration | Finding |
+|---|---|---|---|
+| **ICU / PyICU** | Adapter | ✅ Yes | **Recommended.** Broadest script coverage; needs native ICU libraries, which Docker solves. |
+| **Python Transliterate** | Open source | ✅ Yes | Works, but limited language coverage. |
+| **Argos Translate** | Comparison | ❌ No | Translation-focused — rejected. |
+| **LibreTranslate** | Comparison | ❌ No | Translation-focused — rejected. |
+| **Mock** | Workflow validation | ❌ No | Exercises the widget/page-replacement flow without a real backend. |
+
+**Conclusion:** ICU was selected. The PyICU native-dependency problem — the main argument
+against it on Windows — is eliminated by containerising the backend.
+
+## Supported Scripts
+
+23 language targets via ICU transforms:
+
+| Script family | Languages |
+|---|---|
+| **Indic** | Hindi, Tamil, Telugu, Kannada, Malayalam, Gujarati |
+| **Cyrillic** | Russian, Ukrainian, Bulgarian, Serbian |
+| **East Asian** | Japanese (Hiragana/Katakana), Korean, Chinese (Pinyin, Phonetic, Simplified ⇄ Traditional) |
+| **Middle Eastern** | Arabic, Hebrew, Armenian, Georgian |
+| **Other** | Greek, Thai |
+
+Chinese phonetic conversion uses a custom handler (`_run_custom_chinese_phonetic`) because the
+stock `Han-Latin` transform does not round-trip acceptably for the project's use case.
+
+## Architecture
+
+```
+├── backend/
+│   ├── main.py                     # FastAPI app, 4 endpoints
+│   ├── services/
+│   │   ├── provider_selector.py    # Registry + normalised dispatch
+│   │   ├── icu_service.py          # ICU transforms, LANGUAGE_MAP
+│   │   ├── open_source_service.py  # python-transliterate
+│   │   ├── argos_service.py        # Argos Translate adapter
+│   │   ├── libretranslate_service.py
+│   │   └── mock_service.py         # Workflow validation
+│   ├── scripts/
+│   │   ├── discover_icu_transliterators.py  # Enumerate ICU transforms
+│   │   └── validate_icu_transliteration.py  # Correctness harness
+│   └── tests/test_api_endpoints.py
+├── frontend/                       # Static widget (no build step)
+├── Dockerfile.backend              # Bundles native ICU
+└── docker-compose.yml              # backend :8000 + frontend :3000
+```
+
+Every provider returns a normalised shape via `_normalize_result()`, so callers can swap
+backends without changing response handling.
+
+## API
+
+| Endpoint | Method | Description |
+|---|---|---|
+| `/` | GET | Health check |
+| `/providers` | GET | List providers with capability metadata |
+| `/supported-languages/{provider}` | GET | Languages for a given provider |
+| `/transliterate/batch` | POST | Transliterate multiple strings in one call |
+
+```bash
+curl -X POST http://localhost:8000/transliterate/batch \
+  -H "Content-Type: application/json" \
+  -d '{"texts": ["namaste"], "language": "Hindi", "provider": "icu"}'
+```
+
+Interactive docs at `http://localhost:8000/docs`.
+
+## Quick Start
+
+**Docker (recommended — native ICU is preinstalled):**
+
+```bash
+cp .env.example .env
+docker compose up --build
+```
 
-## Overview
+Backend → `http://localhost:8000` · Frontend → `http://localhost:3000`
 
-This repository is a proof-of-concept for a multi-provider dynamic transliteration system. The app combines a FastAPI backend with a static frontend widget that can apply transliteration or comparison outputs across page text.
+**Local:**
 
-The system is built around provider adapters, allowing different candidate services to be selected at runtime and used to transform text.
+```bash
+cp .env.example .env
+pip install -r backend/requirements.txt      # PyICU needs native ICU present
+uvicorn backend.main:app --reload
+```
 
----
+> On Windows, PyICU requires prebuilt ICU binaries. Docker is strongly preferred.
 
-## Repository Structure
+## Configuration
 
-- ackend/
-  - main.py � FastAPI application and public REST API
-  - equirements.txt � backend dependency list
-  - services/ � provider adapters and orchestration logic
-- rontend/
-  - index.html � static page and page content sample
-  - script.js � widget creation, provider selection, page scanning, and batch transliteration logic
+All settings come from `.env` (copy from `.env.example`); no secrets are committed.
 
----
+| Variable | Default | Purpose |
+|---|---|---|
+| `BACKEND_PORT` | `8000` | API port |
+| `FRONTEND_PORT` | `3000` | Static frontend port |
+| `LIBRETRANSLATE_API_URL` | *(empty)* | Enables the LibreTranslate provider |
+| `LIBRETRANSLATE_API_KEY` | *(empty)* | Optional LibreTranslate key |
+| `LOG_LEVEL` | `INFO` | Log verbosity |
 
-## Key Concepts
+## Testing
 
-### Provider adapter pattern
+```bash
+pytest backend/tests/                                  # API tests
+python backend/scripts/validate_icu_transliteration.py # Per-language correctness
+python backend/scripts/discover_icu_transliterators.py # Enumerate ICU transforms
+```
 
-The backend is structured so that each transliteration candidate is a provider module with a shared interface:
-- get_supported_languages()
-- 	ransliterate_text(text, language)
+## Tech Stack
 
-This makes it easy to add or replace provider implementations while keeping the API and frontend stable.
-
-### Normalized results
-
-Provider outputs are normalized in ackend/services/provider_selector.py so all responses expose the same fields:
-- success
-- original
-- 	ransliterated
-- message
-- provider
-- provider_name
-- provider_type
-- is_true_transliteration
-
-This allows the frontend to render results consistently across providers.
-
----
-
-## Backend Architecture
-
-### ackend/main.py
-
-This file implements the public API:
-- GET / � health/status check
-- GET /providers � returns metadata for all providers
-- GET /supported-languages/{provider} � returns language support and provider status
-- POST /transliterate/batch � runs batch transliteration for page text
-
-### ackend/services/provider_selector.py
-
-This is the orchestration layer. It:
-- defines provider metadata
-- routes language and transliteration requests to the proper provider
-- exposes provider support and runtime status
-- normalizes provider results
-
-### Provider modules
-
-#### ackend/services/mock_service.py
-- Purpose: workflow validation
-- Supported languages: Japanese, Tamil, Hindi, Russian, Greek, Arabic
-- Output: fake transliteration string
-- Real transliteration: no
-
-#### ackend/services/open_source_service.py
-- Purpose: real open-source transliteration
-- Supported languages: Russian, Ukrainian, Greek, Armenian, Georgian, Bulgarian
-- True transliteration: yes
-- Uses: 	ransliterate Python library
-
-#### ackend/services/argos_service.py
-- Purpose: translation-focused comparison candidate
-- Supported languages: Japanese, Tamil, Hindi, Russian, Greek, Arabic
-- True transliteration: no
-- Uses: rgostranslate
-- Notes: requires installed English?target translation models
-
-#### ackend/services/libretranslate_service.py
-- Purpose: hosted translation comparison candidate
-- Supported languages: Japanese, Tamil, Hindi, Russian, Greek, Arabic
-- True transliteration: no
-- Requires: LIBRETRANSLATE_API_URL
-- Optional: LIBRETRANSLATE_API_KEY
-- Notes: hosted endpoint may require a paid API key; anonymous fallback is not assumed
-
-#### ackend/services/icu_service.py
-- Purpose: native ICU transliteration adapter
-- Supported languages: Russian, Ukrainian, Greek, Armenian, Georgian, Bulgarian
-- True transliteration: yes
-- Requires: PyICU/native ICU support
-- Notes: currently unavailable in this Windows environment due to missing native dependencies
-
----
-
-## Frontend Architecture
-
-### rontend/index.html
-- Provides sample page content and the provider summary card
-- Contains two example Checkout buttons and page sections
-- Serves the static script.js widget
-
-### rontend/script.js
-- Builds a floating transliteration widget dynamically on page load
-- Loads providers and languages from the backend
-- Collects page text nodes for transliteration
-- Excludes the widget, controls, labels, and provider cards from the scan
-- Sends text to POST /transliterate/batch
-- Applies returned transliteration results
-- Displays provider summary and benchmark table
-- Supports two output modes:
-  - eplace
-  - original ? transliterated
-
----
-
-## Provider Categories
-
-### Real transliteration candidates
-- python_transliterate
-- icu (when native ICU/PyICU is installed)
-
-### Translation/comparison candidates
-- rgos
-- libretranslate
-
-### Workflow validation candidate
-- mock
-
----
-
-## Supported Languages and Current Status
-
-| Provider | Languages | Count | True Transliteration | Executable Status |
-|---|---|---|---|---|
-| mock | Japanese, Tamil, Hindi, Russian, Greek, Arabic | 6 | No | Always available |
-| python_transliterate | Russian, Ukrainian, Greek, Armenian, Georgian, Bulgarian | 6 | Yes | Available if 	ransliterate installed |
-| rgos | Japanese, Tamil, Hindi, Russian, Greek, Arabic | 6 | No | Available if rgostranslate + models installed |
-| libretranslate | Japanese, Tamil, Hindi, Russian, Greek, Arabic | 6 | No | Available if LIBRETRANSLATE_API_URL configured |
-| icu | Russian, Ukrainian, Greek, Armenian, Georgian, Bulgarian | 6 | Yes | Available if PyICU/native ICU installed |
-
----
-
-## Configuration and Environment
-
-### Required backend dependencies
-- 	ransliterate
-- rgostranslate
-- equests
-- astapi
-- uvicorn
-
-### LibreTranslate configuration
-To enable LibreTranslate, set these environment variables before running the backend:
-- LIBRETRANSLATE_API_URL � required endpoint URL
-- LIBRETRANSLATE_API_KEY � optional API key if the endpoint demands it
-
-### ICU/PyICU
-- This provider requires native ICU and PyICU
-- On Windows, this currently requires extra native tooling and is not installed in this repo environment
-
----
-
-## External Research Findings
-
-### PyICU on Windows
-- Installation fails without native ICU tools
-- The build process expects icu-config / pkg-config and ICU_VERSION
-- Therefore the ICU provider is currently a candidate adapter rather than a working endpoint in this environment
-
-### LibreTranslate hosted behavior
-- The public hosted LibreTranslate endpoint now requires API key access
-- Anonymous requests are rejected with a redirect to portal.libretranslate.com
-- This repo now treats LibreTranslate as an explicitly configured provider rather than automatically usable
-
-### Argos Translate
-- Requires model packages for English?target translation
-- The repository currently uses runtime checks to detect installed Argos target packages
-- If a requested language model is missing, the code returns a clear message rather than failing silently
-
----
-
-## How the System Works
-
-### Runtime flow
-1. Frontend loads and creates the transliteration widget
-2. Widget fetches providers from GET /providers
-3. User selects provider and language
-4. Widget fetches supported languages and status from GET /supported-languages/{provider}
-5. Widget scans page text nodes
-6. User applies transliteration
-7. Text is sent to POST /transliterate/batch
-8. Backend routes text through the selected provider adapter
-9. Normalized results are returned
-10. Frontend updates the DOM with new text
-
-### Safety
-- The widget intentionally skips its own UI and provider panel text
-- Page controls such as buttons are included if they are part of the page content
-
----
-
-## Current Limitations
-
-- libretranslate needs explicit API URL and may need a key
-- icu is disabled until PyICU/native ICU is installed
-- python_transliterate is limited to 6 supported languages
-- rgos is translation-based and not pronunciation transliteration
-
----
-
-## Recommended Next Steps
-
-- Add a dedicated README section in the backend or frontend for provider setup
-- Create a .env loader for LibreTranslate config
-- Add runtime warnings for missing provider dependencies
-- Consider adding a true transliteration-only provider if higher coverage is needed
-- Document the benchmark table values and how they are intended to be interpreted
-
----
-
-## Running the Project
-
-From the project root:
-
-`ash
-cd backend
-python -m uvicorn main:app --reload --port 8000
-`
-
-Then open rontend/index.html in a browser, or serve it from a local static server.
-
----
+**FastAPI** · **PyICU** · **Uvicorn** · **Docker Compose** · **pytest** · vanilla JS frontend
 
 ## Notes
 
-This README documents the codebase internals, runtime behavior, provider categories, external research, and current environment constraints. It is intended to help explain the system to stakeholders, teammates, or mentors.
+- The provider registry is the extension point — add a service module and one `PROVIDERS` entry.
+- `is_true_transliteration` is deliberately part of the public API response: consumers should be
+  able to tell a real transliteration from a translation fallback.

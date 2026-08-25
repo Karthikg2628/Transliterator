@@ -2,11 +2,11 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
-from services.provider_selector import (
+from backend.services.provider_selector import (
     get_all_providers,
     get_supported_languages,
     transliterate_with_provider,
-    get_provider_status
+    get_provider_status,
 )
 
 
@@ -55,6 +55,7 @@ def supported_languages(provider: str):
 
 @app.post("/transliterate/batch")
 def transliterate_batch(data: BatchTransliterationRequest):
+    print(f"[API] Batch request received: provider={data.provider}, language={data.language}, texts={data.texts}")
     results = []
 
     for text in data.texts:

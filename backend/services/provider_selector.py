@@ -1,10 +1,10 @@
 import os
 
-from services import mock_service
-from services import open_source_service
-from services import argos_service
-from services import libretranslate_service
-from services import icu_service
+from backend.services import mock_service
+from backend.services import open_source_service
+from backend.services import argos_service
+from backend.services import libretranslate_service
+from backend.services import icu_service
 
 
 PROVIDERS = {

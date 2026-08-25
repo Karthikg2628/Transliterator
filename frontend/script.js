@@ -1,4 +1,5 @@
 const originalTextMap = new Map();
+let originalCustomInput = "";
 
 const BENCHMARKS = [
     {
@@ -360,6 +361,15 @@ async function applyPageTransliteration() {
 
     const originalTexts = nodes.map(node => originalTextMap.get(node).trim());
 
+    const customTextarea = document.getElementById("custom-text-input");
+    const hasCustomInput = customTextarea && customTextarea.value.trim().length > 0;
+    if (hasCustomInput) {
+        if (!originalCustomInput) {
+            originalCustomInput = customTextarea.value;
+        }
+        originalTexts.push(customTextarea.value);
+    }
+
     status.innerText = "Applying transliteration...";
 
     const response = await fetch("http://127.0.0.1:8000/transliterate/batch", {
@@ -378,7 +388,10 @@ async function applyPageTransliteration() {
 
     console.log("Batch Response:", data);
 
-    data.results.forEach((item, index) => {
+    const mainResultsLength = hasCustomInput ? data.results.length - 1 : data.results.length;
+
+    for (let index = 0; index < mainResultsLength; index++) {
+        const item = data.results[index];
         if (mode === "replace") {
             nodes[index].textContent = item.transliterated;
         }
@@ -386,7 +399,20 @@ async function applyPageTransliteration() {
         if (mode === "both") {
             nodes[index].textContent = `${item.original} → ${item.transliterated}`;
         }
-    });
+    }
+
+    if (hasCustomInput) {
+        const customResult = data.results[data.results.length - 1];
+        if (customResult.success) {
+            customTextarea.value = customResult.transliterated;
+            const resultBox = document.getElementById("custom-translit-result");
+            const resultContainer = document.getElementById("custom-translit-result-container");
+            if (resultBox && resultContainer) {
+                resultContainer.style.display = "block";
+                resultBox.innerText = customResult.transliterated;
+            }
+        }
+    }
 
     status.innerText = "Completed.";
 }
@@ -396,10 +422,83 @@ function resetPageText() {
         node.textContent = original;
     });
 
+    const customTextarea = document.getElementById("custom-text-input");
+    if (customTextarea && originalCustomInput) {
+        customTextarea.value = originalCustomInput;
+        originalCustomInput = "";
+        const resultContainer = document.getElementById("custom-translit-result-container");
+        if (resultContainer) resultContainer.style.display = "none";
+    }
+
     const status = document.getElementById("translit-status");
 
     if (status) {
         status.innerText = "Original text restored.";
+    }
+}
+
+async function applyCustomTransliteration() {
+    const provider = document.getElementById("translit-provider").value;
+    const language = document.getElementById("translit-language").value;
+    const customTextarea = document.getElementById("custom-text-input");
+    const customInput = customTextarea.value;
+    const resultContainer = document.getElementById("custom-translit-result-container");
+    const resultBox = document.getElementById("custom-translit-result");
+
+    if (!customInput.trim()) {
+        alert("Please enter some text to test!");
+        return;
+    }
+
+    if (!originalCustomInput) {
+        originalCustomInput = customInput;
+    }
+
+    resultContainer.style.display = "block";
+    resultBox.innerText = "Translating/transliterating...";
+
+    try {
+        const response = await fetch("http://127.0.0.1:8000/transliterate/batch", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                texts: [customInput],
+                language: language,
+                provider: provider
+            })
+        });
+
+        const data = await response.json();
+        console.log("Custom Test Response:", data);
+
+        if (data.results && data.results.length > 0) {
+            const item = data.results[0];
+            if (item.success) {
+                customTextarea.value = item.transliterated;
+                resultBox.innerText = item.transliterated;
+            } else {
+                resultBox.innerText = `Error: ${item.message || "Unknown error occurred"}`;
+            }
+        } else {
+            resultBox.innerText = "Error: Invalid response format from backend.";
+        }
+    } catch (err) {
+        console.error("Custom test failed:", err);
+        resultBox.innerText = `Network or Server Error: ${err.message}`;
+    }
+}
+
+function resetCustomInput() {
+    const customTextarea = document.getElementById("custom-text-input");
+    if (customTextarea && originalCustomInput) {
+        customTextarea.value = originalCustomInput;
+        originalCustomInput = "";
+    }
+    const resultContainer = document.getElementById("custom-translit-result-container");
+    if (resultContainer) {
+        resultContainer.style.display = "none";
     }
 }
 

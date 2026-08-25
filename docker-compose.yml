@@ -1,0 +1,36 @@
+version: '3.8'
+
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    container_name: transliteration-backend-icu
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./backend:/app
+    environment:
+      - PYTHONUNBUFFERED=1
+      - LIBRETRANSLATE_API_URL=${LIBRETRANSLATE_API_URL:-}
+      - LIBRETRANSLATE_API_KEY=${LIBRETRANSLATE_API_KEY:-}
+    networks:
+      - transliteration-net
+    restart: unless-stopped
+
+  frontend:
+    image: python:3.11-slim
+    container_name: transliteration-frontend
+    working_dir: /app/frontend
+    command: python -m http.server 3000
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./frontend:/app/frontend
+    networks:
+      - transliteration-net
+    restart: unless-stopped
+
+networks:
+  transliteration-net:
+    driver: bridge
